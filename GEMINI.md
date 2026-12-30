@@ -1,7 +1,8 @@
 # Project: AI Muffasir
 
 ## Overview
-A modular, vanilla HTML/CSS/JS web application for studying the Quran. Pairs Arabic Quranic verses and Roman Urdu translations with classical/modern Tafsirs (Maududi, Taqi Usmani, Yusuf Ali), word-by-word insights, read-aloud audio, and AI-powered commentary summaries.
+A desktop-first, installable Progressive Web App (PWA) for studying the Quran—designed to run full-screen in Chrome/Edge and be packaged into an Android/Desktop APK via Web-to-App tools. Pairs Arabic Quranic verses and Roman Urdu translations with multiple selectable Mufassirs and structured JSON AI summaries + Tadabbur reflections.
+
 
 ## Tech Stack & Coding Standards
 - **Frontend:** Vanilla HTML5, CSS3 (Grid/Flexbox, RTL support), Native ES6 Modules (`type="module"`). Zero build tools or frameworks.
@@ -18,22 +19,15 @@ A modular, vanilla HTML/CSS/JS web application for studying the Quran. Pairs Ara
 - `js/utils/audioPlayer.js` — Verse recitation player and browser SpeechSynthesis (read-aloud).
 - `js/ui/renderer.js` — Pure template/DOM builders for panels, word boxes, and dropdowns.
 
-## Core Features
-- **Header:** App title ("AI Muffasir") and Settings modal trigger (API key, reciter, font size).
-- **Right Panel (Primary Text):**
-  - Surah & Ayat dropdown selectors.
-  - Arabic Quranic Ayat with clickable word-by-word insight highlights.
-  - Roman Urdu Tarjuma (transliteration).
-  - Read-aloud speaker buttons for both Arabic recitation and Roman Urdu TTS.
-- **Left Panel (Tafsir & AI):**
-  - Expandable accordions for **Maududi**, **Taqi Usmani**, and **Yusuf Ali**.
-  - **"Summarize Selected Mufassir"** button using Gemini API to condense the active Tafsir.
-- **Footer & Extras:** Prev/Next Ayat navigation buttons and related video links per Ayat.
 
-## Current Status & Build Phases
-- [x] Phase 0: Wireframe & Architecture defined
-- [x] Phase 1: Scaffold folder structure, `index.html`, and CSS layout (`variables.css`, `style.css`)
-- [x] Phase 2: Implement `cacheStore.js`, `quranApi.js`, pure `formatters.js`, `renderer.js`, and `main.js`
-- [ ] Phase 3: Wire up AI summarization (`aiService.js`) for "Summarize Selected Mufassir" using Gemini API
-- [ ] Phase 4: Build Settings modal (Gemini API key storage, Arabic font size, reciter selection)
-- [ ] Phase 5: Add Tafsir read-aloud TTS buttons inside each scholar card
+## Core Design & Architectural Decisions
+- **Desktop-First Full-Screen PWA:** Uses `100vw x 100vh` split-pane layout with independent scrolling, `manifest.json` (`display: standalone`), and `sw.js` service worker. Top header features "AI Mufassir" title (no Bismillah banner).
+- **Modular Vanilla JS (`type="module"`):** Strict separation across `api/` (`quranApi.js`, `aiService.js`), `store/` (`cacheStore.js`, `settingsStore.js`), `utils/` (`formatters.js`), and `ui/` (`renderer.js`).
+- **Multi-Mufassir JSON Summarization (`aiService.js`):** Sends all active Mufassirs selected in Settings for the current Ayat to Gemini (`responseMimeType: "application/json"`), returning `{ summary, tadabbur_points }` in simple daily Indo-Pak spoken Roman Urdu/Hindi.
+- **User-Customisable Settings:** API key, Gemini model ID (default `gemini-2.5-flash-lite`, easily switchable to fallback models later), active Mufassirs, and editable AI prompt are persisted in `localStorage`.
+
+## Current Status & Roadmap
+- [x] Phase 0–2: Wireframe, full-screen desktop CSS, cache layer, Quran.com + AlQuran Cloud + jsDelivr API integration
+- [x] Phase 3: Multi-Mufassir structured JSON AI Summarizer (`aiService.js`), Settings modal (`settingsStore.js`), and PWA (`manifest.json`, `sw.js`)
+- [ ] Phase 4: Add authentic Tafsir editions per language (full Urdu/English Maududi, Mufti Taqi Usmani) and summary language selector in Settings
+- [ ] Phase 5: Add fallback AI provider switcher (OpenAI/Groq/OpenRouter) and read-aloud TTS for AI summary & Tadabbur points
