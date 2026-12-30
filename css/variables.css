@@ -1,0 +1,22 @@
+:root {
+  --bg-page: #f4f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef2f6;
+  --bg-highlight: #e0f2fe;
+
+  --text-primary: #1e293b;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent-primary: #0f766e;
+  --accent-hover: #115e59;
+  --border-color: #cbd5e1;
+
+  --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-arabic: 'Amiri Quran', 'Traditional Arabic', serif;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+}

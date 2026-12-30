@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Muffasir — Quran Study & Tafsir</title>
+  <!-- Google Fonts for clean Arabic Uthmanic/Amiri script & UI typography -->
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Bismillah Banner -->
+    <div class="bismillah-bar" lang="ar" dir="rtl">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-spacer"></div>
+      <h1 class="app-title">AI Muffasir</h1>
+      <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙️</button>
+    </header>
+
+    <!-- Main Two-Panel Workspace -->
+    <main class="workspace">
+      <!-- Left Panel: Tafsir Accordions & AI Summary -->
+      <section class="panel panel-left" aria-label="Tafsir Commentaries">
+        <div class="tafsir-list" id="tafsirAccordionGroup">
+          <!-- Maududi -->
+          <div class="tafsir-card active" data-scholar="maududi">
+            <button class="tafsir-header" type="button" aria-expanded="true">
+              <span>By Maududi</span>
+              <span class="chevron">▼</span>
+            </button>
+            <div class="tafsir-body" id="tafsir-maududi">Loading commentary...</div>
+          </div>
+
+          <!-- Taqi Usmani -->
+          <div class="tafsir-card" data-scholar="taqi">
+            <button class="tafsir-header" type="button" aria-expanded="false">
+              <span>By Taqi Usmani</span>
+              <span class="chevron">▼</span>
+            </button>
+            <div class="tafsir-body" id="tafsir-taqi" hidden>Loading commentary...</div>
+          </div>
+
+          <!-- Yusuf Ali -->
+          <div class="tafsir-card" data-scholar="yusufali">
+            <button class="tafsir-header" type="button" aria-expanded="false">
+              <span>By Yusuf Ali</span>
+              <span class="chevron">▼</span>
+            </button>
+            <div class="tafsir-body" id="tafsir-yusufali" hidden>Loading commentary...</div>
+          </div>
+        </div>
+
+        <div class="ai-summary-box">
+          <button id="summarizeBtn" class="primary-btn" type="button">
+            ✨ Summarize Selected Mufassir
+          </button>
+          <div id="aiSummaryOutput" class="summary-result" hidden></div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Surah/Ayat Selectors, Arabic Text, Roman Urdu & Extras -->
+      <section class="panel panel-right" aria-label="Quran Verse and Translation">
+        <!-- Navigation Selectors -->
+        <div class="verse-controls">
+          <label class="select-group">
+            <span class="sr-only">Select Surah</span>
+            <select id="surahSelect" aria-label="Surah"></select>
+          </label>
+          <label class="select-group">
+            <span class="sr-only">Select Ayat</span>
+            <select id="ayatSelect" aria-label="Ayat"></select>
+          </label>
+        </div>
+
+        <!-- Arabic Ayat Section -->
+        <div class="verse-block arabic-block">
+          <div class="block-header">
+            <span class="block-label">Arabic Qurani Ayat</span>
+            <button id="playArabicBtn" class="speaker-btn" type="button" title="Play Recitation">🔊</button>
+          </div>
+          <div id="arabicWordsContainer" class="arabic-words" dir="rtl" lang="ar">
+            Loading verse...
+          </div>
+          <!-- Word-by-Word Insight Popout -->
+          <div id="wordInsightBox" class="word-insight-box">
+            Click any Arabic word above to inspect its root meaning and transliteration.
+          </div>
+        </div>
+
+        <!-- Roman Urdu Tarjuma Section -->
+        <div class="verse-block translation-block">
+          <div class="block-header">
+            <span class="block-label">Roman Urdu Tarjuma</span>
+            <button id="playUrduBtn" class="speaker-btn" type="button" title="Read Translation Aloud">🔊</button>
+          </div>
+          <p id="romanUrduText" class="roman-urdu-text">Loading translation...</p>
+        </div>
+
+        <!-- Related Video Link (from Whiteboard margin note) -->
+        <div class="extras-bar">
+          <a id="relatedVideoLink" href="#" target="_blank" rel="noopener noreferrer" class="video-link">
+            ▶️ Watch Related Tafsir Video for this Ayat
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Navigation -->
+    <footer class="app-footer">
+      <button id="prevAyatBtn" class="nav-btn" type="button">← Prev.</button>
+      <span id="statusIndicator" class="status-badge">Ready</span>
+      <button id="nextAyatBtn" class="nav-btn" type="button">Next →</button>
+    </footer>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
