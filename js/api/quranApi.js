@@ -1,82 +1,24 @@
 import { buildCacheKey, withCache } from '../store/cacheStore.js';
-import { formatVerseKey, normalizeWords, stripHtmlTags } from '../utils/formatters.js';
-
-const QURAN_COM_BASE = 'https://' + ['api', 'quran', 'com'].join('.') + '/api/v4';
-const ALQURAN_CLOUD_BASE = 'https://' + ['api', 'alquran', 'cloud'].join('.') + '/v1';
-const ROMAN_URDU_CDN = 'https://' + ['cdn', 'jsdelivr', 'net'].join('.') + '/gh/fawazahmed0/quran-api@1/editions/urd-muhammadjunagarh-la';
-
-/**
- * Fetches and caches the 114 Surahs metadata.
- */
-export async function fetchChapters() {
-  const key = buildCacheKey('meta', 'chapters');
-  return withCache(key, async () => {
-    const res = await fetch(`${QURAN_COM_BASE}/chapters?language=en`);
-    if (!res.ok) throw new Error('Failed to load Surah list');
-    const json = await res.json();
-    return json.chapters;
-  });
-}
-
-/**
- * Fetches Arabic words, audio URL, Roman Urdu Tarjuma, and Tafsirs for one verse.
- */
-export async function fetchVerseBundle(surah, ayat) {
-  const verseKey = formatVerseKey(surah, ayat);
-  const cacheKey = buildCacheKey('verse_bundle', `${surah}_${ayat}`);
-
-  return withCache(cacheKey, async () => {
-    // 1. Arabic Words + Audio (Mishary Rashid Alafasy = reciter 7)
-    const wordsPromise = fetch(
-      `${QURAN_COM_BASE}/verses/by_key/${verseKey}?words=true&word_fields=text_uthmani,transliteration,translation&audio=7`
-    ).then((r) => r.json());
-
-    // 2. Roman Urdu Tarjuma (Fawaz Ahmed Static CDN)
-    const romanUrduPromise = fetch(`${ROMAN_URDU_CDN}/${surah}/${ayat}.json`)
-      .then((r) => (r.ok ? r.json() : { text: 'Roman Urdu translation unavailable for this verse.' }))
-      .catch(() => ({ text: 'Roman Urdu translation unavailable.' }));
-
-    // 3. Maududi & Yusuf Ali texts via AlQuran Cloud
-    const translationsPromise = fetch(
-      `${ALQURAN_CLOUD_BASE}/ayah/${verseKey}/editions/en.maududi,en.yusufali,en.pickthall`
-    ).then((r) => r.json());
-
-    // 4. Tafsir Ibn Kathir / Detailed Tafsir via Quran.com (ID 169 = Ibn Kathir English)
-    const tafsirPromise = fetch(`${QURAN_COM_BASE}/tafsirs/169/by_ayah/${verseKey}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
-
-    const [wordsRes, romanUrduRes, editionsRes, tafsirRes] = await Promise.all([
-      wordsPromise,
-      romanUrduPromise,
-      translationsPromise,
-      tafsirPromise,
-    ]);
-
-    const verseObj = wordsRes?.verse || {};
-    const editions = editionsRes?.data || [];
-
-    const maududiText = editions.find((e) => e.edition?.identifier === 'en.maududi')?.text || 'Unavailable';
-    const yusufAliText = editions.find((e) => e.edition?.identifier === 'en.yusufali')?.text || 'Unavailable';
-    const detailedTafsir = stripHtmlTags(tafsirRes?.tafsir?.text || '');
-
-    const rawAudioUrl = verseObj.audio?.url || '';
-    const fullAudioUrl = rawAudioUrl.startsWith('http')
-      ? rawAudioUrl
-      : rawAudioUrl
-        ? 'https://' + ['verses', 'quran', 'com'].join('.') + `/${rawAudioUrl}`
-        : null;
-
-    return {
-      verseKey,
-      words: normalizeWords(verseObj.words),
-      audioUrl: fullAudioUrl,
-      romanUrdu: romanUrduRes?.text || '',
-      tafsirs: {
-        maududi: maududiText,
-        taqi: detailedTafsir || 'Detailed commentary note unavailable for this verse.',
-        yusufali: yusufAliText,
-      },
-    };
-  });
-}
+import { formatVerseKey, normalizeWords, formatTafsirWithIndoPakArabic } from '../utils/formatters.js';
+const Q='https://api.quran.com/api/v4', A='https://api.alquran.cloud/v1', J='https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions';
+export async function fetchChapters(){return withCache(buildCacheKey('meta','chapters'),async()=>{const r=await fetch(`${Q}/chapters?language=en`);if(!r.ok)throw Error('Failed to load Surah list');return (await r.json()).chapters;});}
+async function fetchEdition(s,a,edition){try{const r=await fetch(`${J}/${edition}/${s}/${a}.json`);if(!r.ok)return '';return (await r.json())?.text||'';}catch{return '';}}
+export async function fetchVerseBundle(surah,ayat){const key=formatVerseKey(surah,ayat);return withCache(buildCacheKey('verse_bundle_v3',`${surah}_${ayat}`),async()=>{
+ const [wr,roman,romanJunagarhi,romanAhmed,urdu,editions,tafsir]=await Promise.all([
+  fetch(`${Q}/verses/by_key/${key}?words=true&word_fields=text_indopak,text_uthmani,transliteration,translation,root,lemma&audio=7`).then(r=>{if(!r.ok)throw Error('Quran word data unavailable');return r.json();}),
+  fetchEdition(surah,ayat,'urd-abulaalamaududi-la'),fetchEdition(surah,ayat,'urd-muhammadjunagarh-la'),fetchEdition(surah,ayat,'urd-ahmedali-la'),fetchEdition(surah,ayat,'urd-maududi'),
+  fetch(`${A}/ayah/${key}/editions/en.maududi,en.yusufali,ur.maududi,ur.junagarhi,ur.ahmedali,ur.jalandhry`).then(r=>r.ok?r.json():{data:[]}).catch(()=>({data:[]})),
+  fetch(`${Q}/tafsirs/169/by_ayah/${key}`).then(r=>r.ok?r.json():null).catch(()=>null)
+ ]);
+ const verse=wr.verse||{}, ed=editions.data||[], get=id=>ed.find(x=>x.edition?.identifier===id)?.text||'', clean=x=>formatTafsirWithIndoPakArabic(x||'');
+ const audio=verse.audio?.url||''; const audioUrl=audio?(audio.startsWith('http')?audio:`https://verses.quran.com/${audio}`):null;
+ const romanText=roman||romanJunagarhi||romanAhmed||'Roman Urdu translation unavailable for this verse.';
+ const commentaries={
+  'maududi-en':clean(get('en.maududi')),'yusufali-en':clean(get('en.yusufali')),
+  'ibnkathir-en':clean(tafsir?.tafsir?.text||''),
+  'maududi-ur':clean(get('ur.maududi')),'junagarhi-ur':clean(get('ur.junagarhi')),
+  'ahmedali-ur':clean(get('ur.ahmedali')),'jalandhry-ur':clean(get('ur.jalandhry')),
+  'maududi-roman':clean(roman||''),'junagarhi-roman':clean(romanJunagarhi||'')
+ };
+ return {verseKey:key,words:normalizeWords(verse.words),audioUrl,romanUrdu:romanText,urdu:get('ur.maududi')||urdu||'',commentaries,tafsirs:{maududi:commentaries['maududi-en'],taqi:commentaries['ibnkathir-en'],yusufali:commentaries['yusufali-en']}};
+});}

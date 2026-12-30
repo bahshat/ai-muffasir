@@ -1,241 +1,36 @@
-import { fetchChapters, fetchVerseBundle } from './api/quranApi.js';
-import { generateAyatSummaryAndTadabbur } from './api/aiService.js';
-import { getSettings, saveSettings, DEFAULT_PROMPT } from './store/settingsStore.js';
-import { computeAdjacentVerse, formatVerseKey } from './utils/formatters.js';
-import {
-  renderSurahOptions,
-  renderAyatOptions,
-  renderVerseContent,
-  renderWordInsight,
-  renderAiSummaryJson,
-  renderTafsirAccordions,
-} from './ui/renderer.js';
+import {toggleSpeakText,stopSpeech} from './utils/ttsPlayer.js';
+import {fetchChapters,fetchVerseBundle} from './api/quranApi.js';
+import {generateAyatSummaryAndTadabbur,explainWordGrammar} from './api/aiService.js';
+import {getSettings,saveSettings,DEFAULT_PROMPT} from './store/settingsStore.js';
+import {computeAdjacentVerse,formatVerseKey} from './utils/formatters.js';
+import {renderSurahOptions,renderAyatOptions,renderVerseContent,renderWordInsight,renderAiSummary,renderTafsirAccordions,renderCommentaryChoices} from './ui/renderer.js';
+const state={chapters:[],currentSurah:25,currentAyat:1,activeBundle:null,selectedWord:null,settings:getSettings(),audio:new Audio(),deferredInstallPrompt:null};
+const $=id=>document.getElementById(id);
+const dom={surahSelect:$('surahSelect'),ayatSelect:$('ayatSelect'),arabicWordsContainer:$('arabicWordsContainer'),wordInsightBox:$('wordInsightBox'),romanUrduText:$('romanUrduText'),urduText:$('urduText'),relatedVideoLink:$('relatedVideoLink'),prevAyatBtn:$('prevAyatBtn'),nextAyatBtn:$('nextAyatBtn'),playArabicBtn:$('playArabicBtn'),playUrduBtn:$('playUrduBtn'),playUrduScriptBtn:$('playUrduScriptBtn'),statusIndicator:$('statusIndicator'),accordionGroup:$('tafsirAccordionGroup'),summarizeBtn:$('summarizeBtn'),aiSummaryOutput:$('aiSummaryOutput'),settingsBtn:$('settingsBtn'),settingsModal:$('settingsModal'),settingsForm:$('settingsForm'),closeSettingsBtn:$('closeSettingsBtn'),installPwaBtn:$('installPwaBtn')};
+function applyFont(){const root=document.documentElement,arabic={naskh:"'Noto Naskh Arabic',serif",amiri:"'Amiri',serif",scheherazade:"'Scheherazade New',serif"},urdu={nastaliq:"'Noto Nastaliq Urdu',serif",naskh:"'Noto Naskh Arabic',serif",amiri:"'Amiri',serif"},english={inter:"'Inter',sans-serif",noto:"'Noto Sans',sans-serif",system:"system-ui,sans-serif"};root.style.setProperty('--font-arabic',arabic[state.settings.arabicFont]||arabic.naskh);root.style.setProperty('--font-urdu',urdu[state.settings.urduFont]||urdu.nastaliq);root.style.setProperty('--font-ui',english[state.settings.englishFont]||english.inter);root.style.setProperty('--arabic-size',`${state.settings.arabicSize||34}px`);root.style.setProperty('--urdu-size',`${state.settings.urduSize||22}px`);root.style.setProperty('--roman-size',`${state.settings.romanSize||18}px`);root.style.setProperty('--english-size',`${state.settings.englishSize||16}px`);root.dataset.theme=state.settings.theme||'slate';root.dataset.layout=state.settings.layout||'split';root.style.setProperty('--left-panel',`${state.settings.panelWidth||45}%`);}
+function updateTtsStatus(message){const el=$('ttsStatus');if(el)el.textContent=message||'';if(message&&dom.statusIndicator)dom.statusIndicator.textContent=message;}
+function speak(text,button,language){return toggleSpeakText(text,button,{language,settings:state.settings,onStatus:updateTtsStatus});}
+function applySettingsInputs(s){const set=(id,v)=>{const e=$(id);if(e&&v!==undefined){if(e.tagName==='OUTPUT')e.textContent=v;else e.value=v;}};set('layoutSelect',s.layout||'split');set('themeSelect',s.theme||'slate');set('panelWidthInput',s.panelWidth||45);set('panelWidthValue',`${s.panelWidth||45}%`);set('arabicFontSelect',s.arabicFont||'naskh');set('urduFontSelect',s.urduFont||'nastaliq');set('englishFontSelect',s.englishFont||'inter');set('arabicSizeInput',s.arabicSize||34);set('urduSizeInput',s.urduSize||22);set('romanSizeInput',s.romanSize||18);set('englishSizeInput',s.englishSize||16);set('arabicSizeValue',`${s.arabicSize||34}px`);set('urduSizeValue',`${s.urduSize||22}px`);set('romanSizeValue',`${s.romanSize||18}px`);set('englishSizeValue',`${s.englishSize||16}px`);set('ttsEngineSelect',s.ttsEngine||'auto');set('ttsVoiceSelect',s.ttsVoice||'Iapetus');}
+function bindAppearanceControls(){const ids=['layoutSelect','themeSelect','panelWidthInput','arabicFontSelect','urduFontSelect','englishFontSelect','arabicSizeInput','urduSizeInput','romanSizeInput','englishSizeInput'];ids.forEach(id=>$(id)?.addEventListener('input',()=>{const map={layoutSelect:'layout',themeSelect:'theme',panelWidthInput:'panelWidth',arabicFontSelect:'arabicFont',urduFontSelect:'urduFont',englishFontSelect:'englishFont',arabicSizeInput:'arabicSize',urduSizeInput:'urduSize',romanSizeInput:'romanSize',englishSizeInput:'englishSize'};const key=map[id],value=['panelWidth','arabicSize','urduSize','romanSize','englishSize'].includes(key)?+$(id).value:$(id).value;state.settings=saveSettings({[key]:value});applyFont();applySettingsInputs(state.settings);}));}
+function setupPanelResizer(){const handle=$('panelResizer'),workspace=$('workspace');if(!handle||!workspace)return;let dragging=false;const setAt=x=>{const r=workspace.getBoundingClientRect(),pct=Math.max(28,Math.min(65,((x-r.left)/r.width)*100));state.settings=saveSettings({panelWidth:Math.round(pct)});applyFont();$('panelWidthInput').value=Math.round(pct);$('panelWidthValue').value=`${Math.round(pct)}%`;};handle.addEventListener('pointerdown',e=>{dragging=true;handle.setPointerCapture(e.pointerId);});handle.addEventListener('pointermove',e=>{if(dragging)setAt(e.clientX);});handle.addEventListener('pointerup',()=>dragging=false);handle.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const delta=e.key==='ArrowRight'?2:-2;state.settings=saveSettings({panelWidth:Math.max(28,Math.min(65,(state.settings.panelWidth||45)+delta))});applyFont();applySettingsInputs(state.settings);}});}
 
-const state = {
-  chapters: [],
-  currentSurah: 25,
-  currentAyat: 1,
-  activeBundle: null,
-  settings: getSettings(),
-  audio: new Audio(),
-  deferredInstallPrompt: null,
-};
-
-const dom = {
-  surahSelect: document.getElementById('surahSelect'),
-  ayatSelect: document.getElementById('ayatSelect'),
-  arabicWordsContainer: document.getElementById('arabicWordsContainer'),
-  wordInsightBox: document.getElementById('wordInsightBox'),
-  romanUrduText: document.getElementById('romanUrduText'),
-  relatedVideoLink: document.getElementById('relatedVideoLink'),
-  prevAyatBtn: document.getElementById('prevAyatBtn'),
-  nextAyatBtn: document.getElementById('nextAyatBtn'),
-  playArabicBtn: document.getElementById('playArabicBtn'),
-  playUrduBtn: document.getElementById('playUrduBtn'),
-  statusIndicator: document.getElementById('statusIndicator'),
-  accordionGroup: document.getElementById('tafsirAccordionGroup'),
-  summarizeBtn: document.getElementById('summarizeBtn'),
-  aiSummaryOutput: document.getElementById('aiSummaryOutput'),
-  settingsBtn: document.getElementById('settingsBtn'),
-  settingsModal: document.getElementById('settingsModal'),
-  settingsForm: document.getElementById('settingsForm'),
-  closeSettingsBtn: document.getElementById('closeSettingsBtn'),
-  geminiApiKeyInput: document.getElementById('geminiApiKeyInput'),
-  geminiModelInput: document.getElementById('geminiModelInput'),
-  customPromptInput: document.getElementById('customPromptInput'),
-  resetPromptBtn: document.getElementById('resetPromptBtn'),
-  installPwaBtn: document.getElementById('installPwaBtn'),
-};
-
-function registerPwa() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed:', err));
-  }
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    state.deferredInstallPrompt = e;
-    dom.installPwaBtn.hidden = false;
-  });
-
-  dom.installPwaBtn.addEventListener('click', async () => {
-    if (!state.deferredInstallPrompt) return;
-    state.deferredInstallPrompt.prompt();
-    await state.deferredInstallPrompt.userChoice;
-    state.deferredInstallPrompt = null;
-    dom.installPwaBtn.hidden = true;
-  });
+function registerPwa(){if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();state.deferredInstallPrompt=e;dom.installPwaBtn.hidden=false;});dom.installPwaBtn.addEventListener('click',async()=>{if(!state.deferredInstallPrompt)return;await state.deferredInstallPrompt.prompt();state.deferredInstallPrompt=null;dom.installPwaBtn.hidden=true;});}
+async function loadActiveVerse(){dom.statusIndicator.textContent='Fetching verse…';dom.aiSummaryOutput.hidden=true;state.audio.pause();stopSpeech();const chapter=state.chapters.find(c=>c.id===state.currentSurah);if(!chapter)return;renderAyatOptions(dom.ayatSelect,chapter.verses_count,state.currentAyat);try{const {data,fromCache}=await fetchVerseBundle(state.currentSurah,state.currentAyat);state.activeBundle=data;renderVerseContent(dom,chapter,state.currentAyat,data,state.settings.activeCommentaries);$('sourceCount').textContent=`${state.settings.activeCommentaries.length} selected`;dom.statusIndicator.textContent=fromCache?'Loaded from cache ⚡':'Fetched live 🌐';}catch(e){console.error(e);dom.statusIndicator.textContent=`Unable to load verse: ${e.message}`;}}
+function openSettings(){const s=state.settings;applySettingsInputs(s);$('geminiApiKeyInput').value=s.geminiApiKey||'';$('geminiModelInput').value=s.geminiModel;$('openaiApiKeyInput').value=s.openaiApiKey||'';$('cloudTtsApiKeyInput').value=s.cloudTtsApiKey||'';$('openaiModelInput').value=s.openaiModel;$('customPromptInput').value=s.customPrompt;$('arabicFontSelect').value=s.arabicFont;renderCommentaryChoices($('commentaryChoices'),s.activeCommentaries);dom.settingsModal.showModal();}
+function bindSpeak(el,text,language){el.addEventListener('click',()=>speak(text,el,language));}
+function wireEvents(){
+ dom.playUrduBtn.addEventListener('click',()=>speak(state.activeBundle?.romanUrdu,dom.playUrduBtn,'roman'));dom.playUrduScriptBtn.addEventListener('click',()=>speak(state.activeBundle?.urdu,dom.playUrduScriptBtn,'urdu'));
+ dom.accordionGroup.addEventListener('click',e=>{const speaker=e.target.closest('.commentary-speak');if(speaker){const body=speaker.closest('.tafsir-card').querySelector('.tafsir-body');const id=speaker.closest('.tafsir-card').dataset.commentary||'';const lang=id.endsWith('-ur')?'urdu':id.endsWith('-roman')?'roman':'english';speak(body.textContent,speaker,lang);return;}const head=e.target.closest('.tafsir-header');if(!head)return;const card=head.closest('.tafsir-card'),body=card.querySelector('.tafsir-body'),open=body.hidden;body.hidden=!open;card.classList.toggle('is-open',open);head.setAttribute('aria-expanded',String(open));head.querySelector('.chevron').textContent=open?'▲':'▼';});
+ dom.aiSummaryOutput.addEventListener('click',e=>{const b=e.target.closest('#playSummaryBtn');if(b){const lang=state.settings.summaryLanguage;speak(dom.aiSummaryOutput.innerText.replace('🔊',''),b,lang);}});
+ dom.surahSelect.addEventListener('change',e=>{state.currentSurah=+e.target.value;state.currentAyat=1;loadActiveVerse();});dom.ayatSelect.addEventListener('change',e=>{state.currentAyat=+e.target.value;loadActiveVerse();});
+ dom.prevAyatBtn.addEventListener('click',()=>{const x=computeAdjacentVerse(state.chapters,state.currentSurah,state.currentAyat,'prev');state.currentSurah=x.surah;state.currentAyat=x.ayat;dom.surahSelect.value=x.surah;loadActiveVerse();});dom.nextAyatBtn.addEventListener('click',()=>{const x=computeAdjacentVerse(state.chapters,state.currentSurah,state.currentAyat,'next');state.currentSurah=x.surah;state.currentAyat=x.ayat;dom.surahSelect.value=x.surah;loadActiveVerse();});
+ const inspectWord=t=>{if(!t||!state.activeBundle)return;dom.arabicWordsContainer.querySelectorAll('.word-token').forEach(x=>x.classList.remove('selected'));t.classList.add('selected');state.selectedWord=state.activeBundle.words[+t.dataset.index];renderWordInsight(dom.wordInsightBox,state.selectedWord);};dom.arabicWordsContainer.addEventListener('click',e=>inspectWord(e.target.closest('.word-token')));dom.arabicWordsContainer.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.word-token')){e.preventDefault();inspectWord(e.target.closest('.word-token'));}});
+ dom.wordInsightBox.addEventListener('click',async e=>{if(!state.selectedWord)return;const meaningButton=e.target.closest('#playWordMeaningBtn');if(meaningButton){speak(`${state.selectedWord.transliteration}. ${state.selectedWord.meaning||''}`,meaningButton,'english');return;}const urduGrammarButton=e.target.closest('#playGrammarUrduBtn');if(urduGrammarButton){speak($('grammarUrdu')?.textContent,urduGrammarButton,'urdu');return;}const englishGrammarButton=e.target.closest('#playGrammarEnglishBtn');if(englishGrammarButton){speak(e.target.closest('.grammar-english-row').querySelector('.grammar-english').textContent,englishGrammarButton,'english');return;}if(!e.target.closest('#explainGrammarBtn'))return;const b=e.target.closest('button');b.disabled=true;b.textContent='Generating grammar…';try{const result=await explainWordGrammar({word:state.selectedWord,verseKey:formatVerseKey(state.currentSurah,state.currentAyat),settings:state.settings});$('grammarUrdu').textContent=result.grammar_urdu||'تفصیل دستیاب نہیں۔';$('playGrammarUrduBtn').disabled=false;const extra=document.createElement('div');extra.className='grammar-english-row';const english=document.createElement('p');english.className='grammar-english';english.textContent=result.grammar_english||'';const englishSpeak=document.createElement('button');englishSpeak.type='button';englishSpeak.className='speaker-btn';englishSpeak.id='playGrammarEnglishBtn';englishSpeak.textContent='🔊';englishSpeak.title='Read English grammar';extra.append(english,englishSpeak);b.before(extra);}catch(err){$('grammarUrdu').textContent=`وضاحت تیار نہیں ہو سکی: ${err.message}`;}finally{b.disabled=false;b.textContent='Explain grammar in Urdu + English';}});
+ dom.playArabicBtn.addEventListener('click',async()=>{if(!state.activeBundle?.audioUrl)return;try{state.audio.src=state.activeBundle.audioUrl;await state.audio.play();}catch(e){dom.statusIndicator.textContent='Audio playback blocked or unavailable';}});
+ $('summaryLanguage').value=state.settings.summaryLanguage;$('summaryLanguage').addEventListener('change',e=>{state.settings=saveSettings({summaryLanguage:e.target.value});});
+ dom.summarizeBtn.addEventListener('click',async()=>{if(!state.activeBundle)return;const selected=state.settings.activeCommentaries.reduce((a,id)=>{const v=state.activeBundle.commentaries?.[id];if(v)a[id]=v;return a;},{});if(!Object.keys(selected).length){dom.statusIndicator.textContent='No selected commentary is available for this ayat.';return;}dom.summarizeBtn.disabled=true;dom.summarizeBtn.textContent='⏳ Generating summary…';try{const arabic=state.activeBundle.words.map(w=>w.arabic).join(' ');const {data,fromCache}=await generateAyatSummaryAndTadabbur({verseKey:formatVerseKey(state.currentSurah,state.currentAyat),arabicText:arabic,commentaries:selected,settings:state.settings});renderAiSummary(dom.aiSummaryOutput,data);dom.statusIndicator.textContent=fromCache?'Summary from cache ⚡':`Summary generated with ${data.provider}`;}catch(e){dom.aiSummaryOutput.hidden=false;dom.aiSummaryOutput.textContent=`⚠️ ${e.message}`;dom.statusIndicator.textContent='Summary generation failed';}finally{dom.summarizeBtn.disabled=false;dom.summarizeBtn.textContent='✨ Summarise selected commentaries & Tadabbur';}});
+ dom.settingsBtn.addEventListener('click',openSettings);$('testTtsBtn').addEventListener('click',()=>{state.settings={...state.settings,cloudTtsApiKey:$('cloudTtsApiKeyInput').value.trim(),ttsEngine:$('ttsEngineSelect').value,ttsVoice:$('ttsVoiceSelect').value};speak('This is a voice test. Assalamu alaikum. Yeh AI Mufassir ki awaaz ka test hai.', $('testTtsBtn'),'english');});bindAppearanceControls();setupPanelResizer();dom.closeSettingsBtn.addEventListener('click',()=>dom.settingsModal.close());$('resetPromptBtn').addEventListener('click',()=>$('customPromptInput').value=DEFAULT_PROMPT);
+ dom.settingsForm.addEventListener('submit',e=>{e.preventDefault();const ids=[...dom.settingsForm.querySelectorAll('input[name="commentaries"]:checked')].map(x=>x.value);state.settings=saveSettings({geminiApiKey:$('geminiApiKeyInput').value.trim(),geminiModel:$('geminiModelInput').value.trim()||'gemini-2.5-flash-lite',openaiApiKey:$('openaiApiKeyInput').value.trim(),openaiModel:$('openaiModelInput').value.trim()||'gpt-4o-mini',activeCommentaries:ids,arabicFont:$('arabicFontSelect').value,urduFont:$('urduFontSelect').value,englishFont:$('englishFontSelect').value,layout:$('layoutSelect').value,theme:$('themeSelect').value,panelWidth:+$('panelWidthInput').value,arabicSize:+$('arabicSizeInput').value,urduSize:+$('urduSizeInput').value,romanSize:+$('romanSizeInput').value,englishSize:+$('englishSizeInput').value,ttsEngine:$('ttsEngineSelect').value,ttsVoice:$('ttsVoiceSelect').value,cloudTtsApiKey:$('cloudTtsApiKeyInput').value.trim(),customPrompt:$('customPromptInput').value.trim()||DEFAULT_PROMPT});applyFont();if(state.activeBundle)renderTafsirAccordions(dom.accordionGroup,ids,state.activeBundle.commentaries);$('sourceCount').textContent=`${ids.length} selected`;dom.settingsModal.close();dom.statusIndicator.textContent='Settings saved ✓';});
 }
-
-async function loadActiveVerse() {
-  dom.statusIndicator.textContent = 'Fetching verse...';
-  state.audio.pause();
-  window.speechSynthesis?.cancel();
-
-  const chapter = state.chapters.find((c) => c.id === state.currentSurah);
-  if (!chapter) return;
-
-  renderAyatOptions(dom.ayatSelect, chapter.verses_count, state.currentAyat);
-
-  try {
-    const { data, fromCache } = await fetchVerseBundle(state.currentSurah, state.currentAyat);
-    state.activeBundle = data;
-    renderVerseContent(dom, chapter, state.currentAyat, data, state.settings.activeScholars);
-    dom.statusIndicator.textContent = fromCache ? 'Loaded from cache ⚡' : 'Fetched live 🌐';
-  } catch (err) {
-    console.error(err);
-    dom.statusIndicator.textContent = 'Error loading verse';
-  }
-}
-
-function openSettingsModal() {
-  state.settings = getSettings();
-  dom.geminiApiKeyInput.value = state.settings.apiKey;
-  dom.geminiModelInput.value = state.settings.model;
-  dom.customPromptInput.value = state.settings.customPrompt;
-
-  dom.settingsForm.querySelectorAll('input[name="scholars"]').forEach((cb) => {
-    cb.checked = state.settings.activeScholars.includes(cb.value);
-  });
-
-  dom.settingsModal.showModal();
-}
-
-function wireEvents() {
-  dom.surahSelect.addEventListener('change', (e) => {
-    state.currentSurah = Number(e.target.value);
-    state.currentAyat = 1;
-    loadActiveVerse();
-  });
-
-  dom.ayatSelect.addEventListener('change', (e) => {
-    state.currentAyat = Number(e.target.value);
-    loadActiveVerse();
-  });
-
-  dom.prevAyatBtn.addEventListener('click', () => {
-    const prev = computeAdjacentVerse(state.chapters, state.currentSurah, state.currentAyat, 'prev');
-    state.currentSurah = prev.surah;
-    state.currentAyat = prev.ayat;
-    dom.surahSelect.value = state.currentSurah;
-    loadActiveVerse();
-  });
-
-  dom.nextAyatBtn.addEventListener('click', () => {
-    const next = computeAdjacentVerse(state.chapters, state.currentSurah, state.currentAyat, 'next');
-    state.currentSurah = next.surah;
-    state.currentAyat = next.ayat;
-    dom.surahSelect.value = state.currentSurah;
-    loadActiveVerse();
-  });
-
-  dom.arabicWordsContainer.addEventListener('click', (e) => {
-    const token = e.target.closest('.word-token');
-    if (!token || !state.activeBundle) return;
-
-    dom.arabicWordsContainer.querySelectorAll('.word-token').forEach((el) => el.classList.remove('selected'));
-    token.classList.add('selected');
-
-    const word = state.activeBundle.words[Number(token.dataset.index)];
-    renderWordInsight(dom.wordInsightBox, word);
-  });
-
-  dom.playArabicBtn.addEventListener('click', () => {
-    if (!state.activeBundle?.audioUrl) return;
-    state.audio.src = state.activeBundle.audioUrl;
-    state.audio.play();
-  });
-
-  dom.playUrduBtn.addEventListener('click', () => {
-    if (!state.activeBundle?.romanUrdu || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(state.activeBundle.romanUrdu);
-    window.speechSynthesis.speak(utterance);
-  });
-
-  dom.accordionGroup.addEventListener('click', (e) => {
-    const header = e.target.closest('.tafsir-header');
-    if (!header) return;
-
-    const card = header.closest('.tafsir-card');
-    const body = card.querySelector('.tafsir-body');
-    const isNowOpen = body.hidden;
-
-    body.hidden = !isNowOpen;
-    card.classList.toggle('active', isNowOpen);
-    header.setAttribute('aria-expanded', String(isNowOpen));
-    header.querySelector('.chevron').textContent = isNowOpen ? '▲' : '▼';
-  });
-
-  // Multi-Mufassir JSON AI Summarizer
-  dom.summarizeBtn.addEventListener('click', async () => {
-    if (!state.activeBundle) return;
-    dom.summarizeBtn.disabled = true;
-    dom.summarizeBtn.textContent = '⏳ Generating Summary & Tadabbur...';
-
-    try {
-      const arabicSentence = state.activeBundle.words.map((w) => w.arabic).join(' ');
-      const { data: aiJson, fromCache } = await generateAyatSummaryAndTadabbur({
-        verseKey: formatVerseKey(state.currentSurah, state.currentAyat),
-        arabicText: arabicSentence,
-        romanUrdu: state.activeBundle.romanUrdu,
-        tafsirs: state.activeBundle.tafsirs,
-        settings: state.settings,
-      });
-
-      renderAiSummaryJson(dom.aiSummaryOutput, aiJson);
-      dom.statusIndicator.textContent = fromCache ? 'AI Summary from cache ⚡' : 'AI Summary generated ✨';
-    } catch (err) {
-      dom.aiSummaryOutput.hidden = false;
-      dom.aiSummaryOutput.innerHTML = `<p style="color:#b91c1c;">⚠️ ${err.message}</p>`;
-    } finally {
-      dom.summarizeBtn.disabled = false;
-      dom.summarizeBtn.textContent = '✨ Summarise Selected Mufassirs & Tadabbur';
-    }
-  });
-
-  // Settings Modal Wiring
-  dom.settingsBtn.addEventListener('click', openSettingsModal);
-  dom.closeSettingsBtn.addEventListener('click', () => dom.settingsModal.close());
-
-  dom.resetPromptBtn.addEventListener('click', () => {
-    dom.customPromptInput.value = DEFAULT_PROMPT;
-  });
-
-  dom.settingsForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const checkedScholars = Array.from(
-      dom.settingsForm.querySelectorAll('input[name="scholars"]:checked')
-    ).map((cb) => cb.value);
-
-    state.settings = saveSettings({
-      apiKey: dom.geminiApiKeyInput.value.trim(),
-      model: dom.geminiModelInput.value.trim() || 'gemini-2.5-flash-lite',
-      activeScholars: checkedScholars.length ? checkedScholars : ['maududi'],
-      customPrompt: dom.customPromptInput.value.trim() || DEFAULT_PROMPT,
-    });
-
-    if (state.activeBundle) {
-      renderTafsirAccordions(dom.accordionGroup, state.settings.activeScholars, state.activeBundle.tafsirs);
-    }
-    dom.settingsModal.close();
-    dom.statusIndicator.textContent = 'Settings saved ✓';
-  });
-}
-
-async function init() {
-  registerPwa();
-  renderTafsirAccordions(dom.accordionGroup, state.settings.activeScholars);
-  try {
-    const { data: chapters } = await fetchChapters();
-    state.chapters = chapters;
-    renderSurahOptions(dom.surahSelect, chapters, state.currentSurah);
-    wireEvents();
-    await loadActiveVerse();
-  } catch (err) {
-    dom.statusIndicator.textContent = 'Initialization error';
-    console.error(err);
-  }
-}
-
+async function init(){registerPwa();applyFont();applySettingsInputs(state.settings);try{const {data}=await fetchChapters();state.chapters=data;renderSurahOptions(dom.surahSelect,data,state.currentSurah);wireEvents();await loadActiveVerse();}catch(e){dom.statusIndicator.textContent=`Initialization error: ${e.message}`;console.error(e);}}
 init();

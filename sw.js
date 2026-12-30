@@ -1,38 +1,6 @@
-const CACHE_NAME = 'ai-mufassir-shell-v1';
-const STATIC_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './css/variables.css',
-  './css/style.css',
-  './js/main.js',
-  './js/api/quranApi.js',
-  './js/api/aiService.js',
-  './js/store/cacheStore.js',
-  './js/store/settingsStore.js',
-  './js/utils/formatters.js',
-  './js/ui/renderer.js',
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
-});
+const CACHE_NAME='ai-mufassir-v4';
+const FONT_CACHE='ai-mufassir-fonts-v1';
+const APP_SHELL=['./','./index.html','./manifest.json','./css/variables.css','./css/style.css','./js/main.js','./js/api/aiService.js','./js/api/quranApi.js','./js/store/settingsStore.js','./js/store/cacheStore.js','./js/ui/renderer.js','./js/utils/formatters.js','./js/utils/ttsPlayer.js'];
+self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).catch(()=>{}));self.skipWaiting();});
+self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>![CACHE_NAME,FONT_CACHE].includes(k)).map(k=>caches.delete(k)))));self.clients.claim();});
+self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;const url=new URL(event.request.url);const isFont=url.hostname==='fonts.googleapis.com'||url.hostname==='fonts.gstatic.com';if(url.origin!==self.location.origin&&!isFont)return;const cacheName=isFont?FONT_CACHE:CACHE_NAME;event.respondWith(caches.open(cacheName).then(async cache=>{const cached=await cache.match(event.request);if(cached)return cached;try{const response=await fetch(event.request);if(response.ok||response.type==='cors')cache.put(event.request,response.clone()).catch(()=>{});return response;}catch(error){if(cached)return cached;if(url.origin===self.location.origin)return caches.match('./index.html');throw error;}}));});

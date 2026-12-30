@@ -1,94 +1,11 @@
 import { buildRelatedVideoUrl } from '../utils/formatters.js';
-
-const SCHOLAR_NAMES = {
-  maududi: 'By Maududi',
-  taqi: 'By Taqi Usmani',
-  yusufali: 'By Yusuf Ali',
-};
-
-export function renderSurahOptions(selectEl, chapters, selectedSurah) {
-  selectEl.innerHTML = chapters
-    .map(
-      (c) =>
-        `<option value="${c.id}" ${c.id === selectedSurah ? 'selected' : ''}>
-          Surah ${c.id}: ${c.name_simple} (${c.verses_count})
-        </option>`
-    )
-    .join('');
-}
-
-export function renderAyatOptions(selectEl, totalAyats, selectedAyat) {
-  const options = [];
-  for (let i = 1; i <= totalAyats; i++) {
-    options.push(`<option value="${i}" ${i === selectedAyat ? 'selected' : ''}>Ayat ${i}</option>`);
-  }
-  selectEl.innerHTML = options.join('');
-}
-
-export function renderTafsirAccordions(containerEl, activeScholars, tafsirs = {}) {
-  const scholars = activeScholars.length ? activeScholars : ['maududi'];
-  containerEl.innerHTML = scholars
-    .map((id, idx) => {
-      const isFirst = idx === 0;
-      const bodyText = tafsirs[id] || 'Loading commentary...';
-      return `
-        <div class="tafsir-card ${isFirst ? 'active' : ''}" data-scholar="${id}">
-          <button class="tafsir-header" type="button" aria-expanded="${isFirst}">
-            <span>${SCHOLAR_NAMES[id] || id}</span>
-            <span class="chevron">${isFirst ? '▲' : '▼'}</span>
-          </button>
-          <div class="tafsir-body" ${isFirst ? '' : 'hidden'}>${bodyText}</div>
-        </div>
-      `;
-    })
-    .join('');
-}
-
-export function renderArabicWords(containerEl, words) {
-  containerEl.innerHTML = words
-    .map(
-      (w) =>
-        `<span class="word-token" data-index="${w.index}" title="${w.meaning}">${w.arabic}</span>`
-    )
-    .join(' ');
-}
-
-export function renderWordInsight(boxEl, word) {
-  if (!word) {
-    boxEl.textContent = 'Click any Arabic word above to inspect its root meaning and transliteration.';
-    return;
-  }
-  boxEl.innerHTML = `
-    <strong>${word.arabic}</strong> &bull;
-    <em>${word.transliteration}</em> &bull;
-    <span>Meaning: <strong>${word.meaning}</strong></span>
-  `;
-}
-
-export function renderAiSummaryJson(containerEl, aiData) {
-  const pointsHtml = (aiData.tadabbur_points || [])
-    .map((pt) => `<li>${pt}</li>`)
-    .join('');
-
-  containerEl.hidden = false;
-  containerEl.innerHTML = `
-    <div>
-      <h4>📖 Combined Tafsir Summary</h4>
-      <p>${aiData.summary || ''}</p>
-    </div>
-    <div>
-      <h4>💡 Tadabbur & Amal Points</h4>
-      <ul class="tadabbur-list">${pointsHtml}</ul>
-    </div>
-  `;
-}
-
-export function renderVerseContent(elements, chapter, ayat, bundle, activeScholars) {
-  renderArabicWords(elements.arabicWordsContainer, bundle.words);
-  renderWordInsight(elements.wordInsightBox, null);
-  renderTafsirAccordions(elements.accordionGroup, activeScholars, bundle.tafsirs);
-
-  elements.romanUrduText.textContent = bundle.romanUrdu;
-  elements.relatedVideoLink.href = buildRelatedVideoUrl(chapter.name_simple, chapter.id, ayat);
-  elements.aiSummaryOutput.hidden = true;
-}
+import { COMMENTARIES } from '../api/aiService.js';
+const esc = value => String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
+export function renderSurahOptions(el,chapters,selected){el.innerHTML=chapters.map(c=>`<option value="${c.id}" ${c.id===selected?'selected':''}>Surah ${c.id}: ${c.name_simple} (${c.verses_count})</option>`).join('');}
+export function renderAyatOptions(el,total,selected){el.innerHTML=Array.from({length:total},(_,i)=>`<option value="${i+1}" ${i+1===selected?'selected':''}>Ayat ${i+1}</option>`).join('');}
+export function renderCommentaryChoices(el,selected){el.innerHTML=COMMENTARIES.map(c=>`<label class="checkbox-row"><input type="checkbox" name="commentaries" value="${c.id}" ${selected.includes(c.id)?'checked':''}><span><strong>${c.name}</strong><small>${c.language} · ${c.kind}</small></span></label>`).join('');}
+export function renderTafsirAccordions(el,ids,commentaries={}){el.innerHTML=(ids||[]).map((id,i)=>{const meta=COMMENTARIES.find(c=>c.id===id)||{name:id,language:'Unknown'};const txt=commentaries[id];const lang=id.endsWith('-ur')?'ur':id.endsWith('-roman')?'en':'en';const dir=id.endsWith('-ur')?'rtl':'ltr';return `<article data-commentary="${id}" class="tafsir-card ${i===0?'active is-open':''}"><div class="tafsir-header-row"><button class="tafsir-header" type="button" aria-expanded="${i===0}"><span><strong>${meta.name}</strong><small>${meta.language} · ${meta.kind||'Edition'}</small></span><span class="chevron">${i===0?'▲':'▼'}</span></button><button class="speaker-btn commentary-speak" type="button" title="Read aloud" ${txt?'':'disabled'}>🔊</button></div><div class="tafsir-body" data-commentary="${id}" lang="${lang}" dir="${dir}" ${i===0?'':'hidden'}>${txt||'<span class="unavailable">This edition is unavailable for this ayat from the connected source. No substitute text has been used.</span>'}</div></article>`;}).join('')||'<p class="empty-state">Choose commentary editions in Settings to display them here.</p>';}
+export function renderArabicWords(el,words){el.innerHTML=words.map(w=>`<span class="word-token" role="button" tabindex="0" data-index="${w.index}" aria-label="Inspect ${w.transliteration}">${w.arabic}</span>`).join(' ');}
+export function renderWordInsight(el,w){if(!w){el.textContent='Select an Arabic word to inspect its meaning, root and grammar.';return;}el.innerHTML=`<div class="word-detail"><div class="word-detail-top"><span class="insight-arabic" dir="rtl" lang="ar">${w.arabic}</span><span>${w.transliteration}</span><span class="meaning-chip">English: ${w.meaning}</span><button class="speaker-btn" id="playWordMeaningBtn" type="button" title="Read word meaning">🔊</button></div><div class="grammar-meta"><span>Root: <b>${w.root||'Not supplied by source'}</b></span><span>Lemma: <b>${w.lemma||'Not supplied by source'}</b></span></div><div class="grammar-explanation" dir="rtl" lang="ur"><div class="grammar-heading"><strong>صرف و نحو کی وضاحت</strong><button class="speaker-btn" id="playGrammarUrduBtn" type="button" title="Read Urdu grammar" disabled>🔊</button></div><p id="grammarUrdu">اس لفظ کی صرفی و نحوی تفصیل تیار کرنے کے لیے نیچے بٹن دبائیں۔</p></div><button class="secondary-btn" id="explainGrammarBtn" type="button">Explain grammar in Urdu + English</button></div>`;}
+export function renderAiSummary(el,data){el.hidden=false;el.innerHTML=`<div class="summary-header-row"><h3>📖 Combined Tafsir Summary</h3><button class="speaker-btn" id="playSummaryBtn" title="Read summary aloud">🔊</button></div><p>${esc(data.summary||'No summary returned.')}</p>${data.source_notes?`<p class="source-notes"><strong>Source notes:</strong> ${esc(data.source_notes)}</p>`:''}<div><h4>💡 Tadabbur & Amal</h4><ul class="tadabbur-list">${(data.tadabbur_points||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><small class="provider-note">Generated with ${data.provider||'AI'}${data.fallbackReason?' · Gemini fallback used: '+data.fallbackReason:''}</small>`;}
+export function renderVerseContent(dom,chapter,ayat,bundle,ids){renderArabicWords(dom.arabicWordsContainer,bundle.words);renderWordInsight(dom.wordInsightBox,null);renderTafsirAccordions(dom.accordionGroup,ids,bundle.commentaries||bundle.tafsirs);dom.romanUrduText.textContent=bundle.romanUrdu;dom.urduText.textContent=bundle.urdu||'Urdu translation unavailable for this verse.';dom.relatedVideoLink.href=buildRelatedVideoUrl(chapter.name_simple,chapter.id,ayat);dom.aiSummaryOutput.hidden=true;}

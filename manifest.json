@@ -9,7 +9,7 @@
   "theme_color": "#0f766e",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%230f766e'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='260' fill='white'>📖</text></svg>",
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%230f766e'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='260' fill='white'>📖</text></svg>",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"

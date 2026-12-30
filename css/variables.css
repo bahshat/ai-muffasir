@@ -1,22 +1,40 @@
 :root {
-  --bg-page: #f4f6f8;
-  --bg-surface: #ffffff;
-  --bg-subtle: #eef2f6;
-  --bg-highlight: #e0f2fe;
+  --bg-page: #dce6ed;
+  --bg-surface: #edf3f7;
+  --bg-subtle: #e5edf3;
+  --bg-highlight: #cfe9e8;
 
-  --text-primary: #1e293b;
-  --text-secondary: #475569;
+  --text-primary: #1c2d43;
+  --text-secondary: #40536b;
   --text-muted: #64748b;
 
-  --accent-primary: #0f766e;
-  --accent-hover: #115e59;
-  --border-color: #cbd5e1;
+  --accent-primary: #087e78;
+  --accent-hover: #06645f;
+  --border-color: #c7d6e2;
 
   --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-arabic: 'Amiri Quran', 'Traditional Arabic', serif;
+  --font-arabic: 'Noto Nastaliq Urdu', 'Scheherazade New', serif;
 
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-pill: 999px;
   --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+:root {
+  --font-urdu: 'Noto Nastaliq Urdu', serif;
+  --arabic-size: 34px;
+  --urdu-size: 22px;
+  --roman-size: 18px;
+  --english-size: 16px;
+  --left-panel: 45%;
+}
+:root[data-theme="midnight"] {
+  --bg-page:#0b1220; --bg-surface:#111c2e; --bg-subtle:#17263a; --bg-highlight:#173b49;
+  --text-primary:#e6edf7; --text-secondary:#c0ccdc; --text-muted:#91a2b9;
+  --accent-primary:#38b8ad; --accent-hover:#279b92; --border-color:#31445e;
+}
+:root[data-theme="warm"] {
+  --bg-page:#f4efe5; --bg-surface:#fffaf1; --bg-subtle:#eee6d8; --bg-highlight:#e3f0e9;
+  --text-primary:#2c3540; --text-secondary:#4c5865; --text-muted:#718092;
+  --accent-primary:#287c75; --accent-hover:#1d625d; --border-color:#d5cbbb;
 }
